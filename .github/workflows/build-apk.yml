@@ -1,4 +1,3 @@
-```yaml
 name: Build Android Debug APK
 
 on:
@@ -31,4 +30,3 @@ jobs:
         with:
           name: ice-fishing-tracker-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
-```
