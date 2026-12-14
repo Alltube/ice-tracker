@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ice Fishing Spin Analyzer &amp; Dashboard</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --card: #161b22;
+      --border: #30363d;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --wleaf: #78909c;
+      --ileaf: #5c89a6;
+      --blue: #1e88e5;
+      --orange: #fb8c00;
+      --red: #e53935;
+      --green: #3fb950;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+    }
+    .container { max-width: 1100px; margin: 0 auto; display: grid; gap: 16px; }
+    .grid-2 { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    h1, h2 { margin: 0 0 8px; }
+    h1 { font-size: 1.35rem; }
+    h2 { font-size: 1.05rem; color: #f0f6fc; }
+    .muted { color: var(--muted); font-size: 0.85rem; line-height: 1.4; }
+    .disclaimer {
+      border-left: 4px solid var(--orange);
+      background: rgba(251, 140, 0, 0.08);
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+    }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    button {
+      border: 0;
+      border-radius: 8px;
+      padding: 9px 12px;
+      color: #fff;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .b-wleaf { background: var(--wleaf); }
+    .b-ileaf { background: var(--ileaf); }
+    .b-blue { background: var(--blue); }
+    .b-orange { background: var(--orange); }
+    .b-red { background: var(--red); }
+    .b-ghost { background: #21262d; border: 1px solid var(--border); color: var(--text); }
+    .prob-row { margin: 9px 0; }
+    .prob-head { display: flex; justify-content: space-between; font-size: 0.88rem; margin-bottom: 4px; }
+    .bar-bg { height: 10px; background: #21262d; border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; transition: width 0.2s ease; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 10px; }
+    .kpi { background: #0d1117; border: 1px solid var(--border); border-radius: 8px; padding: 10px; text-align: center; }
+    .kpi .val { font-size: 1.15rem; font-weight: 700; }
+    .kpi .lbl { font-size: 0.75rem; color: var(--muted); }
+    .badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .badge { padding: 4px 8px; border-radius: 6px; font-size: 0.78rem; font-weight: 700; color: #fff; }
+    video { width: 100%; border-radius: 8px; background: #000; max-height: 280px; margin-top: 8px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.84rem; margin-top: 8px; }
+    th, td { border-bottom: 1px solid var(--border); padding: 6px 4px; text-align: left; }
+    .hit { color: var(--green); font-weight: 700; }
+    .miss { color: var(--red); font-weight: 700; }
+    select {
+      background: #0d1117;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <h1>Ice Fishing Spin Analyzer &amp; Dashboard</h1>
+      <div class="disclaimer">
+        <strong>Calibrated to Honor X9c Screenshot (5 Outcomes):</strong>
+        Tracks White Leaf (1:1), Ice-Blue Leaf (1:1), Lil' Blues, Big Oranges, and Huge Reds.
+        Independent RNG spins cannot be predicted with certainty; all estimates reflect historical statistics only.
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h2>1. Log Round / Quick Input</h2>
+        <div class="muted">Tap the outcome manually, or play a video / live screen scan to auto-read the latest history dot.</div>
+        <div class="btn-row">
+          <button class="b-wleaf" onclick="logOutcome('LEAF_WHITE')">LEAF 1 (W)</button>
+          <button class="b-ileaf" onclick="logOutcome('LEAF_BLUE')">LEAF 2 (I)</button>
+          <button class="b-blue" onclick="logOutcome('LIL_BLUES')">LIL' BLUES</button>
+          <button class="b-orange" onclick="logOutcome('BIG_ORANGES')">BIG ORANGES</button>
+          <button class="b-red" onclick="logOutcome('HUGE_REDS')">HUGE REDS</button>
+        </div>
+        <div class="btn-row">
+          <button class="b-ghost" onclick="undoLast()">Undo Last</button>
+          <button class="b-ghost" onclick="clearAll()">Clear History</button>
+          <button class="b-ghost" onclick="exportJson()">Export JSON</button>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi"><div class="val" id="kpiTotal">0</div><div class="lbl">Total Rounds</div></div>
+          <div class="kpi"><div class="val" id="kpiAcc">--</div><div class="lbl">Accuracy</div></div>
+          <div class="kpi"><div class="val" id="kpiPattern">-</div><div class="lbl">Pattern</div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>2. Empirical Next-Round Probabilities</h2>
+        <div class="muted" id="topCandidateText">Log at least 1 round to calculate empirical probabilities.</div>
+
+        <div class="prob-row">
+          <div class="prob-head"><span>LEAF 1 (White 1:1)</span><span id="pctWLeaf">20.0%</span></div>
+          <div class="bar-bg"><div id="barWLeaf" class="bar-fill" style="width:20%; background:var(--wleaf)"></div></div>
+        </div>
+        <div class="prob-row">
+          <div class="prob-head"><span>LEAF 2 (Ice-Blue 1:1)</span><span id="pctILeaf">20.0%</span></div>
+          <div class="bar-bg"><div id="barILeaf" class="bar-fill" style="width:20%; background:var(--ileaf)"></div></div>
+        </div>
+        <div class="prob-row">
+          <div class="prob-head"><span>LIL' BLUES</span><span id="pctBlue">20.0%</span></div>
+          <div class="bar-bg"><div id="barBlue" class="bar-fill" style="width:20%; background:var(--blue)"></div></div>
+        </div>
+        <div class="prob-row">
+          <div class="prob-head"><span>BIG ORANGES</span><span id="pctOrange">20.0%</span></div>
+          <div class="bar-bg"><div id="barOrange" class="bar-fill" style="width:20%; background:var(--orange)"></div></div>
+        </div>
+        <div class="prob-row">
+          <div class="prob-head"><span>HUGE REDS</span><span id="pctRed">20.0%</span></div>
+          <div class="bar-bg"><div id="barRed" class="bar-fill" style="width:20%; background:var(--red)"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h2>3. Live Screen / Video Analyzer</h2>
+        <div class="muted">Watches the top-right 7s green timer badge (green box) and reads the leftmost history dot (red box).</div>
+        <div class="btn-row">
+          <button class="b-blue" onclick="startLiveScreen()">Start Live Screen Scan</button>
+          <button class="b-ghost" onclick="stopLiveScreen()">Stop Scan</button>
+          <select id="layoutMode" title="Frame Layout">
+            <option value="auto">Auto-Crop Phone Video</option>
+            <option value="full">Full Portrait Screen</option>
+          </select>
+        </div>
+        <input type="file" id="videoInput" accept="video/*" style="margin-top:8px;" />
+        <video id="gameVideo" controls autoplay muted playsinline></video>
+        <div style="display:flex; gap:10px; align-items:center; margin-top:8px;">
+          <canvas id="frameCanvas" width="240" height="135" style="border:1px solid var(--border); border-radius:6px; background:#000;"></canvas>
+          <div class="muted">
+            <div>Green box: 7s betting timer</div>
+            <div>Red box: leftmost latest dot</div>
+            <div id="frameStatus" style="color:var(--text); margin-top:4px;">Idle</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>4. Accuracy Tracking &amp; Recent Rounds</h2>
+        <div class="badges" id="recentBadges"></div>
+        <table>
+          <thead>
+            <tr><th>#</th><th>Est. Before</th><th>Actual</th><th>Result</th></tr>
+          </thead>
+          <tbody id="accuracyTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const OUTCOMES = ["LEAF_WHITE", "LEAF_BLUE", "LIL_BLUES", "BIG_ORANGES", "HUGE_REDS"];
+    const LABELS = {
+      LEAF_WHITE: { name: "LEAF 1 (W)", tag: "W", color: "var(--wleaf)" },
+      LEAF_BLUE: { name: "LEAF 2 (I)", tag: "I", color: "var(--ileaf)" },
+      LIL_BLUES: { name: "LIL' BLUES", tag: "B", color: "var(--blue)" },
+      BIG_ORANGES: { name: "BIG ORANGES", tag: "O", color: "var(--orange)" },
+      HUGE_REDS: { name: "HUGE REDS", tag: "R", color: "var(--red)" }
+    };
+    const STORAGE_KEY = "ice_fishing_web_records_v3";
+
+    function loadRecords() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"); }
+      catch { return []; }
+    }
+
+    function saveRecords(records) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+    }
+
+    function analyzeHistory(history) {
+      if (history.length === 0) {
+        return {
+          probs: { LEAF_WHITE: 20, LEAF_BLUE: 20, LIL_BLUES: 20, BIG_ORANGES: 20, HUGE_REDS: 20 },
+          top: "LEAF_WHITE",
+          pattern: "None"
+        };
+      }
+      const total = history.length;
+      const freq = {};
+      OUTCOMES.forEach(o => {
+        freq[o] = (history.filter(x => x === o).length + 1) / (total + OUTCOMES.length);
+      });
+
+      const last = history[total - 1];
+      const trans = { LEAF_WHITE: 1, LEAF_BLUE: 1, LIL_BLUES: 1, BIG_ORANGES: 1, HUGE_REDS: 1 };
+      let transTotal = OUTCOMES.length;
+      for (let i = 0; i < total - 1; i++) {
+        if (history[i] === last) {
+          trans[history[i + 1]] += 1;
+          transTotal += 1;
+        }
+      }
+
+      const blend = {};
+      let sum = 0;
+      OUTCOMES.forEach(o => {
+        blend[o] = 0.45 * freq[o] + 0.55 * (trans[o] / transTotal);
+        sum += blend[o];
+      });
+
+      const probs = {};
+      let top = OUTCOMES[0];
+      OUTCOMES.forEach(o => {
+        probs[o] = (blend[o] / sum) * 100;
+        if (probs[o] > probs[top]) top = o;
+      });
+
+      let streak = 0;
+      for (let i = total - 1; i >= 0; i--) {
+        if (history[i] === last) streak++; else break;
+      }
+      let pattern = `${streak}x ${LABELS[last].tag}`;
+      if (total >= 4) {
+        const t = history.slice(-4);
+        if (t[0] !== t[1] && t[0] === t[2] && t[1] === t[3]) pattern = "Alternating";
+      }
+      return { probs, top, pattern };
+    }
+
+    function logOutcome(actual) {
+      const records = loadRecords();
+      const historyBefore = records.map(r => r.actual);
+      const predictedBefore = historyBefore.length > 0 ? analyzeHistory(historyBefore).top : null;
+      records.push({ actual, predictedBefore, ts: Date.now() });
+      saveRecords(records);
+      render();
+    }
+
+    function undoLast() {
+      const records = loadRecords();
+      records.pop();
+      saveRecords(records);
+      render();
+    }
+
+    function clearAll() {
+      saveRecords([]);
+      render();
+    }
+
+    function exportJson() {
+      const blob = new Blob([JSON.stringify(loadRecords(), null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "ice_fishing_history.json";
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function render() {
+      const records = loadRecords();
+      const history = records.map(r => r.actual);
+      const insight = analyzeHistory(history);
+
+      document.getElementById("kpiTotal").textContent = records.length;
+      const evaluated = records.filter(r => r.predictedBefore !== null);
+      const hits = evaluated.filter(r => r.predictedBefore === r.actual);
+      document.getElementById("kpiAcc").textContent = evaluated.length
+        ? `${((hits.length * 100) / evaluated.length).toFixed(1)}%`
+        : "--";
+      document.getElementById("kpiPattern").textContent = insight.pattern;
+
+      document.getElementById("topCandidateText").textContent = records.length
+        ? `Top historical share: ${LABELS[insight.top].name} (${insight.probs[insight.top].toFixed(1)}%)`
+        : "Log at least 1 round to calculate empirical probabilities.";
+
+      const mapIds = [
+        ["LEAF_WHITE", "pctWLeaf", "barWLeaf"],
+        ["LEAF_BLUE", "pctILeaf", "barILeaf"],
+        ["LIL_BLUES", "pctBlue", "barBlue"],
+        ["BIG_ORANGES", "pctOrange", "barOrange"],
+        ["HUGE_REDS", "pctRed", "barRed"]
+      ];
+      mapIds.forEach(([key, pctId, barId]) => {
+        document.getElementById(pctId).textContent = `${insight.probs[key].toFixed(1)}%`;
+        document.getElementById(barId).style.width = `${insight.probs[key]}%`;
+      });
+
+      const badges = document.getElementById("recentBadges");
+      badges.innerHTML = "";
+      records.slice(-16).forEach(r => {
+        const span = document.createElement("span");
+        span.className = "badge";
+        span.style.background = LABELS[r.actual].color;
+        span.textContent = LABELS[r.actual].tag;
+        badges.appendChild(span);
+      });
+
+      const tbody = document.getElementById("accuracyTableBody");
+      tbody.innerHTML = "";
+      records.slice(-8).reverse().forEach((r, idx) => {
+        const roundNum = records.length - idx;
+        const pred = r.predictedBefore ? LABELS[r.predictedBefore].name : "-";
+        const act = LABELS[r.actual].name;
+        const resHtml = r.predictedBefore == null
+          ? "-"
+          : (r.predictedBefore === r.actual ? '<span class="hit">HIT</span>' : '<span class="miss">MISS</span>');
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<td>${roundNum}</td><td>${pred}</td><td>${act}</td><td>${resHtml}</td>`;
+        tbody.appendChild(tr);
+      });
+    }
+
+    const videoInput = document.getElementById("videoInput");
+    const gameVideo = document.getElementById("gameVideo");
+    const layoutMode = document.getElementById("layoutMode");
+    let liveStream = null;
+    let pollTimer = null;
+    let lastCandidate = null;
+    let stableCount = 0;
+    let loggedThisRound = false;
+    let lastLoggedMs = 0;
+
+    videoInput.addEventListener("change", (e) => {
+      stopLiveScreen();
+      const file = e.target.files[0];
+      if (!file) return;
+      gameVideo.srcObject = null;
+      gameVideo.src = URL.createObjectURL(file);
+      document.getElementById("frameStatus").textContent = `Playing & scanning: ${file.name}`;
+      startPolling();
+    });
+
+    gameVideo.addEventListener("play", () => startPolling());
+    gameVideo.addEventListener("pause", () => { if (!liveStream) stopPolling(); });
+    gameVideo.addEventListener("ended", () => { if (!liveStream) stopPolling(); });
+
+    async function startLiveScreen() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+        document.getElementById("frameStatus").textContent = "Live screen scan requires a desktop browser";
+        return;
+      }
+      try {
+        stopLiveScreen();
+        liveStream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+        gameVideo.src = "";
+        gameVideo.srcObject = liveStream;
+        document.getElementById("frameStatus").textContent = "Live screen scan active";
+        liveStream.getVideoTracks()[0].addEventListener("ended", stopLiveScreen);
+        startPolling();
+      } catch {
+        document.getElementById("frameStatus").textContent = "Screen capture cancelled";
+      }
+    }
+
+    function startPolling() {
+      stopPolling();
+      pollTimer = setInterval(analyzeCurrentFrame, 500);
+    }
+
+    function stopPolling() {
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+    }
+
+    function stopLiveScreen() {
+      stopPolling();
+      if (liveStream) { liveStream.getTracks().forEach(t => t.stop()); liveStream = null; }
+      if (gameVideo.srcObject) gameVideo.srcObject = null;
+    }
+
+    function findActivePhoneViewport(ctx, w, h) {
+      if (layoutMode.value === "full") return { x: 0, y: 0, w, h };
+      const rowData = ctx.getImageData(0, Math.floor(h * 0.5), w, 1).data;
+      let left = 0, right = w - 1;
+      while (left < w - 1 && rowData[left * 4] < 12 && rowData[left * 4 + 1] < 12 && rowData[left * 4 + 2] < 12) left++;
+      while (right > left + 20 && rowData[right * 4] < 12 && rowData[right * 4 + 1] < 12 && rowData[right * 4 + 2] < 12) right--;
+      const span = right - left + 1;
+      return span > 25 ? { x: left, y: 0, w: span, h } : { x: 0, y: 0, w, h };
+    }
+
+    function classifyDotRgb(r, g, b) {
+      if (r > 165 && g < 95 && b < 95) return "HUGE_REDS";
+      if (r > 175 && g >= 85 && g <= 175 && b < 95) return "BIG_ORANGES";
+      if (b > 155 && r < 95 && g < 150 && (b - r) > 65) return "LIL_BLUES";
+      if (b > 155 && g > 130 && (b - r) >= 20 && (b - r) <= 85) return "LEAF_BLUE";
+      if (r > 190 && g > 190 && b > 190) return "LEAF_WHITE";
+      return null;
+    }
+
+    function analyzeCurrentFrame() {
+      if (!gameVideo.videoWidth) return;
+      const canvas = document.getElementById("frameCanvas");
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(gameVideo, 0, 0, canvas.width, canvas.height);
+
+      const vp = findActivePhoneViewport(ctx, canvas.width, canvas.height);
+
+      // 1) Top-right green 7s betting timer badge
+      const tx = Math.floor(vp.x + vp.w * 0.78);
+      const ty = Math.floor(vp.y + vp.h * 0.06);
+      const tw = Math.max(8, Math.floor(vp.w * 0.17));
+      const th = Math.max(8, Math.floor(vp.h * 0.08));
+      const tData = ctx.getImageData(tx, ty, tw, th).data;
+      let greenHits = 0;
+      const tPixels = tData.length / 4;
+      for (let i = 0; i < tData.length; i += 4) {
+        if (tData[i + 1] > 130 && tData[i + 1] > tData[i] + 35 && tData[i + 1] > tData[i + 2] + 25) greenHits++;
+      }
+      const isBettingOpen = tPixels > 0 && greenHits > tPixels * 0.14;
+
+      // 2) Leftmost history dot (latest round outcome)
+      const dx = Math.floor(vp.x + vp.w * 0.065);
+      const dy = Math.floor(vp.y + vp.h * 0.468);
+      const dw = Math.max(4, Math.floor(vp.w * 0.030));
+      const dh = Math.max(4, Math.floor(vp.h * 0.024));
+      const data = ctx.getImageData(dx, dy, dw, dh).data;
+
+      ctx.strokeStyle = "#3fb950";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(tx, ty, tw, th);
+      ctx.strokeStyle = "#ff4444";
+      ctx.strokeRect(dx, dy, dw, dh);
+
+      if (!isBettingOpen) {
+        loggedThisRound = false;
+        stableCount = 0;
+        lastCandidate = null;
+        document.getElementById("frameStatus").textContent = "Spinning / waiting for timer";
+        return;
+      }
+
+      let sumR = 0, sumG = 0, sumB = 0;
+      const count = data.length / 4;
+      for (let i = 0; i < data.length; i += 4) {
+        sumR += data[i]; sumG += data[i + 1]; sumB += data[i + 2];
+      }
+      const detected = classifyDotRgb(sumR / count, sumG / count, sumB / count);
+      if (!detected) {
+        stableCount = 0;
+        document.getElementById("frameStatus").textContent = "Betting open (dot unclear)";
+        return;
+      }
+
+      stableCount = (detected === lastCandidate) ? stableCount + 1 : 1;
+      lastCandidate = detected;
+
+      const now = Date.now();
+      if (!loggedThisRound && stableCount >= 2 && (now - lastLoggedMs) >= 7000) {
+        loggedThisRound = true;
+        lastLoggedMs = now;
+        logOutcome(detected);
+        document.getElementById("frameStatus").textContent = `Auto-logged: ${LABELS[detected].name}`;
+      } else {
+        document.getElementById("frameStatus").textContent = `Betting open | Last: ${LABELS[detected].tag} (${stableCount}/2)`;
+      }
+    }
+
+    render();
+  </script>
+</body>
+</html>
